@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:todo_app/screens/add_edit_task_screen.dart';
 import '../models/task.dart';
 import '../services/database_service.dart';
 import '../utils/constants.dart';
@@ -190,14 +191,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (context, index) {
                       final task = _filteredTasks[index];
                       return ListTile(
-                        title: Text(task.title),
+                        title: Text(
+                          task.title,
+                          style: task.isCompleted
+                              ? const TextStyle(
+                                  decoration: TextDecoration.lineThrough,
+                                  color: AppColors.textSecondary,
+                                )
+                              : null,
+                        ),
+
                         subtitle: Text(task.description ?? 'No description'),
                         leading: Checkbox(
                           value: task.isCompleted,
                           onChanged: (value) {
-                            // We'll handle this later
+                            if (value != null) {
+                              _toggleTaskCompletion(task);
+                            }
                           },
                         ),
+                        onTap: () => _navigateToAddEditScreen(task),
+                        onLongPress: () => _deleteTask(task),
                       );
                     },
                   ),
@@ -207,12 +221,58 @@ class _HomeScreenState extends State<HomeScreen> {
 
       // FAB button to add task
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          print('Add task');
-        },
+        onPressed: () => _navigateToAddEditScreen(null),
         tooltip: AppStrings.addTask,
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  void _navigateToAddEditScreen(Task? task) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => AddEditTaskScreen(task: task)),
+    );
+
+    if (result == true) {
+      _loadTasks(); // Reload tasks after adding/editing
+    }
+  }
+
+  void _deleteTask(Task task) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(AppStrings.deleteTask),
+        content: const Text(AppStrings.deleteConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              if (task.id != null) {
+                await _databaseService.deleteTask(task.id!);
+                _loadTasks();
+              }
+            },
+            child: const Text(
+              AppStrings.delete,
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _toggleTaskCompletion(Task task) async {
+    final updatedTask = task.copyWith(isCompleted: !task.isCompleted);
+    if (task.id != null) {
+      await _databaseService.updateTask(updatedTask);
+      _loadTasks();
+    }
   }
 }

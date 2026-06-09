@@ -56,7 +56,7 @@ class Task {
     Category? category,
     Priority? priority,
     DateTime? dueDate,
-    required bool isCompleted,
+    bool? isCompleted,
     DateTime? createdAt,
   }) {
     return Task(
